@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isco-7114
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.concretecrewcoordination.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isco-7114")
+  (:iri-base "https://itonami.cloud/ns/concrete-crew-coordination#")
+
+  (class :concrete-crew-coordination/JobSite
+    (:extends [:kotoba/Resource])
+    (:implements [:concrete-crew-coordination/DomainGovernedArtifact])
+    (:primary-key :concrete-crew-coordination/entityId)
+    (:required [:concrete-crew-coordination/entityId :concrete-crew-coordination/siteName :concrete-crew-coordination/siteCode :concrete-crew-coordination/latitude :concrete-crew-coordination/longitude :concrete-crew-coordination/isActive :concrete-crew-coordination/lastInspection])
+    (:invariant "The governor enforces a closed op-allowlist that structurally excludes concrete-pour finalization and finishing-execution decisions; these a")
+    (:meaning "governor"))
+
+  (class :concrete-crew-coordination/CrewMember
+    (:extends [:kotoba/Resource])
+    (:implements [:concrete-crew-coordination/DomainGovernedArtifact])
+    (:primary-key :concrete-crew-coordination/entityId)
+    (:required [:concrete-crew-coordination/entityId :concrete-crew-coordination/memberName :concrete-crew-coordination/iscoCode :concrete-crew-coordination/certificationLevel :concrete-crew-coordination/safetyTrainingDate :concrete-crew-coordination/isAvailable])
+    (:invariant "No work schedule may be confirmed while an unresolved safety concern with severity level 4 or 5 exists on the associated job site.")
+    (:meaning "safety-guard"))
+
+  (class :concrete-crew-coordination/WorkSchedule
+    (:extends [:kotoba/Resource])
+    (:implements [:concrete-crew-coordination/DomainGovernedArtifact])
+    (:primary-key :concrete-crew-coordination/entityId)
+    (:required [:concrete-crew-coordination/entityId :concrete-crew-coordination/scheduleDate :concrete-crew-coordination/startTime :concrete-crew-coordination/endTime :concrete-crew-coordination/isConfirmed :concrete-crew-coordination/crewSize])
+    (:invariant "Every supply order must have a corresponding governor decision record before delivery status can be updated to true.")
+    (:meaning "audit-trail"))
+
+  (class :concrete-crew-coordination/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:concrete-crew-coordination/DomainGovernedArtifact])
+    (:primary-key :concrete-crew-coordination/entityId)
+    (:required [:concrete-crew-coordination/entityId :concrete-crew-coordination/concernDescription :concrete-crew-coordination/severityLevel :concrete-crew-coordination/reportedAt :concrete-crew-coordination/isResolved :concrete-crew-coordination/resolvedBy])
+    (:invariant "A crew member with certification level below 3 cannot be assigned to a schedule containing any supply order with estimated cost exceeding 10")
+    (:meaning "access-control"))
+
+  (class :concrete-crew-coordination/SupplyOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:concrete-crew-coordination/DomainGovernedArtifact])
+    (:primary-key :concrete-crew-coordination/entityId)
+    (:required [:concrete-crew-coordination/entityId :concrete-crew-coordination/orderNumber :concrete-crew-coordination/itemDescription :concrete-crew-coordination/quantity :concrete-crew-coordination/estimatedCost :concrete-crew-coordination/orderedAt :concrete-crew-coordination/isDelivered])
+    (:invariant "Every crew member record must carry an iscoCode field matching the ISCO-08 7114 classification family or a recognized sub-code.")
+    (:meaning "taxonomy-anchor"))
+
+  (class :concrete-crew-coordination/GovernorDecision
+    (:extends [:kotoba/Resource])
+    (:implements [:concrete-crew-coordination/DomainGovernedArtifact])
+    (:primary-key :concrete-crew-coordination/entityId)
+    (:required [:concrete-crew-coordination/entityId :concrete-crew-coordination/decisionType :concrete-crew-coordination/rationale :concrete-crew-coordination/decidedAt :concrete-crew-coordination/isHardBlock :concrete-crew-coordination/actorId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable audit-ledger record of a governor-gated decision, including approvals, denials, and hard blocks."))
+
+  (relation :concrete-crew-coordination/siteHasSchedule
+    (:from :concrete-crew-coordination/JobSite)
+    (:to :concrete-crew-coordination/WorkSchedule)
+    (:foreign-key :concrete-crew-coordination/entityId))
+
+  (relation :concrete-crew-coordination/scheduleAssignsMember
+    (:from :concrete-crew-coordination/WorkSchedule)
+    (:to :concrete-crew-coordination/CrewMember)
+    (:foreign-key :concrete-crew-coordination/entityId))
+
+  (relation :concrete-crew-coordination/siteHasSafetyConcern
+    (:from :concrete-crew-coordination/JobSite)
+    (:to :concrete-crew-coordination/SafetyConcern)
+    (:foreign-key :concrete-crew-coordination/entityId))
+
+  (relation :concrete-crew-coordination/scheduleRequiresSupply
+    (:from :concrete-crew-coordination/WorkSchedule)
+    (:to :concrete-crew-coordination/SupplyOrder)
+    (:foreign-key :concrete-crew-coordination/entityId))
+
+  (relation :concrete-crew-coordination/governorDecidedOn
+    (:from :concrete-crew-coordination/GovernorDecision)
+    (:to :concrete-crew-coordination/WorkSchedule)
+    (:foreign-key :concrete-crew-coordination/entityId))
+
+  (action :concrete-crew-coordination/create-job-site
+    (:target :concrete-crew-coordination/JobSite)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Register a new construction job site into the coordination ontology with location and inspection metadata."))
+
+  (action :concrete-crew-coordination/assign-crew-to-schedule
+    (:target :concrete-crew-coordination/WorkSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Link one or more crew members to a work schedule block, validating availability and certification requirements."))
+
+  (action :concrete-crew-coordination/surface-safety-concern
+    (:target :concrete-crew-coordination/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Record a new safety hazard or concern observation against a job site for governor review."))
+
+  (action :concrete-crew-coordination/place-supply-order
+    (:target :concrete-crew-coordination/SupplyOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new supply or logistics order linked to a work schedule for materials or equipment procurement."))
+
+  (action :concrete-crew-coordination/record-governor-decision
+    (:target :concrete-crew-coordination/GovernorDecision)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable audit-ledger entry recording a governor approval, denial, or hard-block decision."))
+
+  (action :concrete-crew-coordination/resolve-safety-concern
+    (:target :concrete-crew-coordination/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a previously surfaced safety concern as resolved by the site safety officer."))
+
+)
